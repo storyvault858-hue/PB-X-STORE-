@@ -1,4 +1,4 @@
-name: Build PB X Store APK
+name: Build PB X Store APK & Website
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build & Publish PB X Store APK
+    name: Build & Publish PB X Store APK + InfinityFree Website
     runs-on: ubuntu-latest
 
     steps:
@@ -50,8 +50,17 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Build Web Assets
+      - name: Build Web Assets & Single-File InfinityFree Website
         run: npm run build
+
+      - name: Package InfinityFree Website ZIP
+        run: |
+          if [ ! -f "infinityfree/index.html" ]; then
+            echo "infinityfree/index.html not found!"
+            exit 1
+          fi
+          (cd infinityfree && zip -r ../PB-X-Store-InfinityFree-Website.zip index.html .htaccess)
+          ls -lh PB-X-Store-InfinityFree-Website.zip infinityfree/index.html
 
       - name: Generate & Sync Capacitor Android Project
         run: |
@@ -84,17 +93,30 @@ jobs:
           path: PB-X-Store.apk
           retention-days: 90
 
-      - name: Publish APK to GitHub Releases
+      - name: Upload InfinityFree Website ZIP as Workflow Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: PB-X-Store-InfinityFree-Website-${{ github.run_number }}
+          path: PB-X-Store-InfinityFree-Website.zip
+          retention-days: 90
+
+      - name: Publish APK & InfinityFree Website to GitHub Releases
         uses: softprops/action-gh-release@v3
         with:
           tag_name: store-v1.0.${{ github.run_number }}
           name: PB X Store v1.0.${{ github.run_number }}
           body: |
-            Automated Android APK build for **PB X Store**.
+            Automated build for **PB X Store** (Android APK + InfinityFree Ready Website).
 
-            ### How to Install
-            1. Download **PB-X-Store.apk** below.
-            2. Open the downloaded file on your Android device and tap **Install**.
-          files: PB-X-Store.apk
+            ### Android App
+            1. Download **PB-X-Store.apk** below and install on your Android device.
+
+            ### InfinityFree Website Hosting
+            1. Download **PB-X-Store-InfinityFree-Website.zip** below and extract it.
+            2. Upload **index.html** (and optional `.htaccess`) directly into your InfinityFree `htdocs/` folder.
+            3. All 12 themes, Titanium Light (white) default mode, touch sounds, live Firebase catalog, QR sharing, and ratings are built right inside `index.html`.
+          files: |
+            PB-X-Store.apk
+            PB-X-Store-InfinityFree-Website.zip
           draft: false
           prerelease: false

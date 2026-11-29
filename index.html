@@ -29,8 +29,8 @@
     <script>
       (function () {
         try {
-          var mode = localStorage.getItem('pbx_color_mode') || 'light';
-          var theme = localStorage.getItem('pbx_accent_theme') || 'titanium';
+          var mode = localStorage.getItem('pbx_store_mode_v2') === 'dark' ? 'dark' : 'light';
+          var theme = localStorage.getItem('pbx_store_theme_v2') || 'titanium';
           var valid = {
             titanium: 1,
             sapphire: 1,

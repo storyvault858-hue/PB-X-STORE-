@@ -133,7 +133,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [mode, setModeState] = useState<ColorMode>(() => {
     try {
-      const saved = localStorage.getItem('pbx_color_mode');
+      const saved = localStorage.getItem('pbx_store_mode_v2');
       return saved === 'dark' ? 'dark' : 'light';
     } catch {
       return 'light';
@@ -142,7 +142,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const [theme, setThemeState] = useState<ThemeId>(() => {
     try {
-      const saved = localStorage.getItem('pbx_accent_theme') as ThemeId | null;
+      const saved = localStorage.getItem('pbx_store_theme_v2') as ThemeId | null;
       if (saved && THEME_OPTIONS.some((t) => t.id === saved)) {
         return saved;
       }
@@ -154,7 +154,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
     try {
-      const saved = localStorage.getItem('pbx_sound_enabled');
+      const saved = localStorage.getItem('pbx_store_sound_v2');
       return saved === null ? true : saved === 'true';
     } catch {
       return true;
@@ -197,8 +197,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      localStorage.setItem('pbx_color_mode', mode);
-      localStorage.setItem('pbx_accent_theme', theme);
+      localStorage.setItem('pbx_store_mode_v2', mode);
+      localStorage.setItem('pbx_store_theme_v2', theme);
     } catch {
       // Ignore storage failures
     }
@@ -206,7 +206,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem('pbx_sound_enabled', String(soundEnabled));
+      localStorage.setItem('pbx_store_sound_v2', String(soundEnabled));
     } catch {
       // Ignore storage failures
     }
