@@ -3,20 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>PB X Store — Admin Control Center</title>
+    <title>PB X Store — Official App Distribution</title>
     <meta
       name="description"
-      content="PB X Store Admin Control Center for publishing, managing, and controlling store themes and builds."
+      content="Discover and download verified Android and iOS builds directly from PB X Store."
     />
     <meta id="meta-theme-color" name="theme-color" content="#eceef2" />
     <link rel="icon" type="image/svg+xml" href="/pb-icon.svg" />
     <link rel="apple-touch-icon" href="/pb-icon.svg" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta property="og:title" content="PB X Store — Admin Control Center" />
+    <meta property="og:title" content="PB X Store — Official App Distribution" />
     <meta
       property="og:description"
-      content="PB X Store Admin Control Center for publishing, managing, and controlling store themes and builds."
+      content="Discover and download verified Android and iOS builds directly from PB X Store."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -31,6 +31,20 @@
         try {
           var mode = localStorage.getItem('pbx_store_mode_v2') === 'dark' ? 'dark' : 'light';
           var theme = localStorage.getItem('pbx_store_theme_v2') || 'titanium';
+          var customAt = Number(localStorage.getItem('pbx_store_user_custom_at_v2') || '0') || 0;
+          var cachedRaw = localStorage.getItem('pbx_cached_remote_policy_v2');
+          if (cachedRaw) {
+            try {
+              var policy = JSON.parse(cachedRaw);
+              if (policy && typeof policy === 'object') {
+                var policyTs = policy.updatedAt ? Date.parse(policy.updatedAt) || 0 : 0;
+                if (policy.lockTheme === true || customAt === 0 || policyTs > customAt) {
+                  mode = policy.defaultMode === 'dark' ? 'dark' : 'light';
+                  if (typeof policy.defaultTheme === 'string') theme = policy.defaultTheme;
+                }
+              }
+            } catch (err) {}
+          }
           var valid = {
             titanium: 1,
             sapphire: 1,

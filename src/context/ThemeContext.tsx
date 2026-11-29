@@ -158,11 +158,12 @@ export function ThemeProvider({ children, remotePolicy = null }: ThemeProviderPr
     }
   });
 
-  const [hasUserOverride, setHasUserOverride] = useState<boolean>(() => {
+  const [userCustomAt, setUserCustomAt] = useState<number>(() => {
     try {
-      return localStorage.getItem('pbx_store_user_custom_v2') === '1';
+      const raw = Number(localStorage.getItem('pbx_store_user_custom_at_v2') || '0');
+      return Number.isFinite(raw) ? raw : 0;
     } catch {
-      return false;
+      return 0;
     }
   });
 
@@ -175,19 +176,26 @@ export function ThemeProvider({ children, remotePolicy = null }: ThemeProviderPr
     }
   });
 
+  // Persist latest remote policy locally so page reloads never flash the wrong theme
+  useEffect(() => {
+    if (!remotePolicy) return;
+    try {
+      localStorage.setItem('pbx_cached_remote_policy_v2', JSON.stringify(remotePolicy));
+    } catch {
+      // Ignore storage failures
+    }
+  }, [remotePolicy]);
+
   const isThemeLocked = Boolean(remotePolicy?.lockTheme);
+  const policyUpdatedMs = remotePolicy?.updatedAt ? Date.parse(remotePolicy.updatedAt) || 0 : 0;
 
-  const mode: ColorMode = remotePolicy
-    ? remotePolicy.lockTheme || !hasUserOverride
-      ? remotePolicy.defaultMode
-      : localMode
-    : localMode;
+  // User override wins ONLY when unlocked AND the user customized AFTER the latest admin default update
+  const useRemoteDefault = Boolean(
+    remotePolicy && (remotePolicy.lockTheme || userCustomAt === 0 || policyUpdatedMs > userCustomAt)
+  );
 
-  const theme: ThemeId = remotePolicy
-    ? remotePolicy.lockTheme || !hasUserOverride
-      ? remotePolicy.defaultTheme
-      : localTheme
-    : localTheme;
+  const mode: ColorMode = useRemoteDefault && remotePolicy ? remotePolicy.defaultMode : localMode;
+  const theme: ThemeId = useRemoteDefault && remotePolicy ? remotePolicy.defaultTheme : localTheme;
 
   useEffect(() => {
     const root = document.documentElement;
@@ -224,7 +232,7 @@ export function ThemeProvider({ children, remotePolicy = null }: ThemeProviderPr
       })();
     }
 
-    if (!remotePolicy || (!remotePolicy.lockTheme && hasUserOverride)) {
+    if (!remotePolicy || !useRemoteDefault) {
       try {
         localStorage.setItem('pbx_store_mode_v2', mode);
         localStorage.setItem('pbx_store_theme_v2', theme);
@@ -232,7 +240,7 @@ export function ThemeProvider({ children, remotePolicy = null }: ThemeProviderPr
         // Ignore storage failures
       }
     }
-  }, [mode, theme, remotePolicy, hasUserOverride]);
+  }, [mode, theme, remotePolicy, useRemoteDefault]);
 
   useEffect(() => {
     try {
@@ -242,7 +250,6 @@ export function ThemeProvider({ children, remotePolicy = null }: ThemeProviderPr
     }
   }, [soundEnabled]);
 
-  // Listen on trusted `click` events for tactile feedback on buttons, links, & controls
   useEffect(() => {
     const handleClick = (event: MouseEvent) => {
       if (!soundEnabled) return;
@@ -268,9 +275,10 @@ export function ThemeProvider({ children, remotePolicy = null }: ThemeProviderPr
   }, [soundEnabled]);
 
   const markCustomOverride = () => {
-    setHasUserOverride(true);
+    const now = Math.max(Date.now(), policyUpdatedMs + 1000);
+    setUserCustomAt(now);
     try {
-      localStorage.setItem('pbx_store_user_custom_v2', '1');
+      localStorage.setItem('pbx_store_user_custom_at_v2', String(now));
     } catch {
       // Ignore storage failures
     }
@@ -289,6 +297,7 @@ export function ThemeProvider({ children, remotePolicy = null }: ThemeProviderPr
   const setMode = (next: ColorMode) => {
     if (isThemeLocked) return;
     markCustomOverride();
+    setLocalThemeState(theme);
     setLocalModeState(next);
     if (soundEnabled) {
       unlockAudioEngine();
@@ -298,11 +307,10 @@ export function ThemeProvider({ children, remotePolicy = null }: ThemeProviderPr
 
   const toggleMode = () => {
     if (isThemeLocked) return;
+    const nextMode: ColorMode = mode === 'dark' ? 'light' : 'dark';
     markCustomOverride();
-    setLocalModeState((prev) => {
-      const current = remotePolicy && !hasUserOverride ? remotePolicy.defaultMode : prev;
-      return current === 'dark' ? 'light' : 'dark';
-    });
+    setLocalThemeState(theme);
+    setLocalModeState(nextMode);
     if (soundEnabled) {
       unlockAudioEngine();
       playTactileSound('toggle');
@@ -312,6 +320,7 @@ export function ThemeProvider({ children, remotePolicy = null }: ThemeProviderPr
   const setTheme = (next: ThemeId) => {
     if (isThemeLocked) return;
     markCustomOverride();
+    setLocalModeState(mode);
     setLocalThemeState(next);
     if (soundEnabled) {
       unlockAudioEngine();
