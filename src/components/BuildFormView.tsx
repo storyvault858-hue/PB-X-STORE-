@@ -43,10 +43,17 @@ export function BuildFormView({
 }: BuildFormViewProps) {
   const [form, setForm] = useState<AppFormValues>(EMPTY_FORM);
   const [slugTouched, setSlugTouched] = useState(false);
+  const initializedKeyRef = React.useRef<string | null>(null);
 
   const todayStr = getServerDateString(serverNow, 0);
+  const targetKey = editingApp ? editingApp.id : '__new__';
 
   useEffect(() => {
+    if (initializedKeyRef.current === targetKey) {
+      return;
+    }
+    initializedKeyRef.current = targetKey;
+
     if (editingApp) {
       const hasExpiry = Boolean(
         !editingApp.isLifetime &&
@@ -79,7 +86,7 @@ export function BuildFormView({
       setForm(EMPTY_FORM);
       setSlugTouched(false);
     }
-  }, [editingApp]);
+  }, [targetKey, editingApp]);
 
   const updateField = <K extends keyof AppFormValues>(key: K, value: AppFormValues[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));

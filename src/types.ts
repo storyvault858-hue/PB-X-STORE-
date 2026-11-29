@@ -20,6 +20,13 @@ export type PlatformType = 'Android' | 'iOS';
 
 export type ExpiryMode = 'lifetime' | 'date';
 
+export interface StoreAppearanceConfig {
+  defaultTheme: ThemeId;
+  defaultMode: ColorMode;
+  lockTheme: boolean;
+  updatedAt?: string;
+}
+
 export interface RawReviewRecord {
   id?: string;
   appId?: string;

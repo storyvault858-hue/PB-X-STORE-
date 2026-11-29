@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
-import type { ColorMode, ThemeId } from '../types';
+import type { ColorMode, StoreAppearanceConfig, ThemeId } from '../types';
 import { playTactileSound, unlockAudioEngine, type SoundEffect } from '../lib/sound';
 
 export interface ThemeOption {
@@ -121,6 +121,7 @@ interface ThemeContextValue {
   mode: ColorMode;
   theme: ThemeId;
   soundEnabled: boolean;
+  isThemeLocked: boolean;
   setMode: (mode: ColorMode) => void;
   toggleMode: () => void;
   setTheme: (theme: ThemeId) => void;
@@ -130,8 +131,13 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [mode, setModeState] = useState<ColorMode>(() => {
+interface ThemeProviderProps {
+  children: React.ReactNode;
+  remotePolicy?: StoreAppearanceConfig | null;
+}
+
+export function ThemeProvider({ children, remotePolicy = null }: ThemeProviderProps) {
+  const [localMode, setLocalModeState] = useState<ColorMode>(() => {
     try {
       const saved = localStorage.getItem('pbx_store_mode_v2');
       return saved === 'dark' ? 'dark' : 'light';
@@ -140,7 +146,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   });
 
-  const [theme, setThemeState] = useState<ThemeId>(() => {
+  const [localTheme, setLocalThemeState] = useState<ThemeId>(() => {
     try {
       const saved = localStorage.getItem('pbx_store_theme_v2') as ThemeId | null;
       if (saved && THEME_OPTIONS.some((t) => t.id === saved)) {
@@ -152,6 +158,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   });
 
+  const [hasUserOverride, setHasUserOverride] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('pbx_store_user_custom_v2') === '1';
+    } catch {
+      return false;
+    }
+  });
+
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('pbx_store_sound_v2');
@@ -160,6 +174,20 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       return true;
     }
   });
+
+  const isThemeLocked = Boolean(remotePolicy?.lockTheme);
+
+  const mode: ColorMode = remotePolicy
+    ? remotePolicy.lockTheme || !hasUserOverride
+      ? remotePolicy.defaultMode
+      : localMode
+    : localMode;
+
+  const theme: ThemeId = remotePolicy
+    ? remotePolicy.lockTheme || !hasUserOverride
+      ? remotePolicy.defaultTheme
+      : localTheme
+    : localTheme;
 
   useEffect(() => {
     const root = document.documentElement;
@@ -196,13 +224,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       })();
     }
 
-    try {
-      localStorage.setItem('pbx_store_mode_v2', mode);
-      localStorage.setItem('pbx_store_theme_v2', theme);
-    } catch {
-      // Ignore storage failures
+    if (!remotePolicy || (!remotePolicy.lockTheme && hasUserOverride)) {
+      try {
+        localStorage.setItem('pbx_store_mode_v2', mode);
+        localStorage.setItem('pbx_store_theme_v2', theme);
+      } catch {
+        // Ignore storage failures
+      }
     }
-  }, [mode, theme]);
+  }, [mode, theme, remotePolicy, hasUserOverride]);
 
   useEffect(() => {
     try {
@@ -212,7 +242,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, [soundEnabled]);
 
-  // Listen on trusted `click` events ONLY (so pointerdown NEVER steals debounce from click on mobile Chrome!)
+  // Listen on trusted `click` events for tactile feedback on buttons, links, & controls
   useEffect(() => {
     const handleClick = (event: MouseEvent) => {
       if (!soundEnabled) return;
@@ -223,7 +253,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       if (target.closest('[data-no-tap-sound="true"]')) return;
 
       const interactive = target.closest(
-        'button:not(:disabled), a[href], [role="button"], input, select, textarea, label'
+        'button:not(:disabled), a[href], [role="button"], select'
       );
       if (interactive) {
         playTactileSound('tap');
@@ -237,6 +267,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
   }, [soundEnabled]);
 
+  const markCustomOverride = () => {
+    setHasUserOverride(true);
+    try {
+      localStorage.setItem('pbx_store_user_custom_v2', '1');
+    } catch {
+      // Ignore storage failures
+    }
+  };
+
   const playSound = useCallback(
     (effect: SoundEffect = 'tap') => {
       if (soundEnabled) {
@@ -248,7 +287,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   );
 
   const setMode = (next: ColorMode) => {
-    setModeState(next);
+    if (isThemeLocked) return;
+    markCustomOverride();
+    setLocalModeState(next);
     if (soundEnabled) {
       unlockAudioEngine();
       playTactileSound('toggle');
@@ -256,7 +297,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   };
 
   const toggleMode = () => {
-    setModeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    if (isThemeLocked) return;
+    markCustomOverride();
+    setLocalModeState((prev) => {
+      const current = remotePolicy && !hasUserOverride ? remotePolicy.defaultMode : prev;
+      return current === 'dark' ? 'light' : 'dark';
+    });
     if (soundEnabled) {
       unlockAudioEngine();
       playTactileSound('toggle');
@@ -264,7 +310,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   };
 
   const setTheme = (next: ThemeId) => {
-    setThemeState(next);
+    if (isThemeLocked) return;
+    markCustomOverride();
+    setLocalThemeState(next);
     if (soundEnabled) {
       unlockAudioEngine();
       playTactileSound('toggle');
@@ -288,6 +336,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         mode,
         theme,
         soundEnabled,
+        isThemeLocked,
         setMode,
         toggleMode,
         setTheme,

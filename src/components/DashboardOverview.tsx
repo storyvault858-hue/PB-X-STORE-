@@ -9,12 +9,16 @@ import {
   Layers,
   Plus,
 } from 'lucide-react';
-import type { StoreApp } from '../types';
+import type { StoreApp, StoreAppearanceConfig } from '../types';
 import { formatShortDate } from '../lib/firebase';
 import { AppIcon } from './AppIcon';
+import { StoreThemeControlCard } from './StoreThemeControlCard';
 
 interface DashboardOverviewProps {
   apps: StoreApp[];
+  storeAppearance: StoreAppearanceConfig;
+  savingAppearance: boolean;
+  onSaveStoreAppearance: (next: StoreAppearanceConfig) => Promise<void>;
   onOpenAdd: () => void;
   onViewBuilds: () => void;
   onManageApp: (id: string) => void;
@@ -22,6 +26,9 @@ interface DashboardOverviewProps {
 
 export function DashboardOverview({
   apps,
+  storeAppearance,
+  savingAppearance,
+  onSaveStoreAppearance,
   onOpenAdd,
   onViewBuilds,
   onManageApp,
@@ -152,6 +159,13 @@ export function DashboardOverview({
           </div>
         </div>
       )}
+
+      {/* Remote User Store Theme & Dark Mode Control */}
+      <StoreThemeControlCard
+        config={storeAppearance}
+        saving={savingAppearance}
+        onSave={onSaveStoreAppearance}
+      />
 
       {/* Recent Builds Section */}
       <div>

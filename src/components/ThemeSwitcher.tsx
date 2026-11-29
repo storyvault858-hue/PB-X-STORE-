@@ -8,13 +8,14 @@ interface ThemeSwitcherProps {
 }
 
 export function ThemeSwitcher({ compact = false, align = 'right' }: ThemeSwitcherProps) {
-  const { mode, theme, soundEnabled, toggleMode, setTheme, toggleSound } = useTheme();
+  const { mode, theme, soundEnabled, isThemeLocked, toggleMode, setTheme, toggleSound } =
+    useTheme();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    const handleClickOutside = (event: MouseEvent) => {
+    const handleClickOutside = (event: PointerEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setOpen(false);
       }
@@ -22,10 +23,10 @@ export function ThemeSwitcher({ compact = false, align = 'right' }: ThemeSwitche
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false);
     };
-    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('pointerdown', handleClickOutside);
     document.addEventListener('keydown', handleEscape);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('pointerdown', handleClickOutside);
       document.removeEventListener('keydown', handleEscape);
     };
   }, [open]);
@@ -148,82 +149,86 @@ export function ThemeSwitcher({ compact = false, align = 'right' }: ThemeSwitche
         )}
       </button>
 
-      {/* Dark / Light Mode Toggle */}
-      <button
-        type="button"
-        data-no-tap-sound="true"
-        onClick={toggleMode}
-        aria-label={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-        className="btn-3d-secondary min-h-[34px] min-w-[34px] sm:min-h-[38px] sm:min-w-[38px] px-2 rounded-xl flex items-center justify-center cursor-pointer"
-      >
-        {mode === 'dark' ? (
-          <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" />
-        ) : (
-          <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-700" />
-        )}
-      </button>
+      {/* Dark / Light Mode Toggle (hidden when Admin Global Theme Lock is active) */}
+      {!isThemeLocked && (
+        <>
+          <button
+            type="button"
+            data-no-tap-sound="true"
+            onClick={toggleMode}
+            aria-label={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="btn-3d-secondary min-h-[34px] min-w-[34px] sm:min-h-[38px] sm:min-w-[38px] px-2 rounded-xl flex items-center justify-center cursor-pointer"
+          >
+            {mode === 'dark' ? (
+              <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" />
+            ) : (
+              <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-700" />
+            )}
+          </button>
 
-      {/* 12-Theme Palette Popover Trigger */}
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-label="Choose color theme"
-        aria-expanded={open}
-        className="btn-3d-secondary min-h-[34px] sm:min-h-[38px] px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
-      >
-        <span
-          className="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full shrink-0 border border-white/30"
-          style={{
-            background: `linear-gradient(135deg, ${currentTheme.swatchEnd} 0%, ${currentTheme.swatch} 100%)`,
-          }}
-        />
-        <Palette className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
-      </button>
+          {/* 12-Theme Palette Popover Trigger */}
+          <button
+            type="button"
+            onClick={() => setOpen((prev) => !prev)}
+            aria-label="Choose color theme"
+            aria-expanded={open}
+            className="btn-3d-secondary min-h-[34px] sm:min-h-[38px] px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
+          >
+            <span
+              className="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full shrink-0 border border-white/30"
+              style={{
+                background: `linear-gradient(135deg, ${currentTheme.swatchEnd} 0%, ${currentTheme.swatch} 100%)`,
+              }}
+            />
+            <Palette className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
+          </button>
 
-      {open && (
-        <div
-          className={`absolute top-full mt-2 z-50 w-72 max-w-[calc(100vw-2rem)] p-4 rounded-2xl surface-3d-lg ${
-            align === 'right' ? 'right-0' : 'left-0'
-          }`}
-        >
-          <div className="flex items-center justify-between mb-3">
-            <p className="text-xs font-bold text-[var(--text-primary)]">Select Theme</p>
-            <span className="text-xs font-medium text-[var(--text-muted)]">
-              {currentTheme.name}
-            </span>
-          </div>
-          <div className="grid grid-cols-3 gap-1.5">
-            {THEME_OPTIONS.map((opt) => {
-              const selected = opt.id === theme;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  data-no-tap-sound="true"
-                  onClick={() => {
-                    setTheme(opt.id);
-                    setOpen(false);
-                  }}
-                  className={`flex items-center gap-2 px-2.5 py-2 min-h-[38px] rounded-xl text-xs font-medium transition-colors cursor-pointer ${
-                    selected
-                      ? 'bg-[var(--accent-soft)] text-[var(--text-primary)] font-semibold'
-                      : 'hover:bg-[var(--surface-inset)] text-[var(--text-secondary)]'
-                  }`}
-                >
-                  <span
-                    className="w-3.5 h-3.5 rounded-full shrink-0 flex items-center justify-center"
-                    style={{
-                      background: `linear-gradient(135deg, ${opt.swatchEnd} 0%, ${opt.swatch} 100%)`,
-                    }}
-                  >
-                    {selected && <Check className="w-2.5 h-2.5 text-white" />}
-                  </span>
-                  <span className="truncate">{opt.name}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+          {open && (
+            <div
+              className={`absolute top-full mt-2 z-50 w-72 max-w-[calc(100vw-2rem)] p-4 rounded-2xl surface-3d-lg ${
+                align === 'right' ? 'right-0' : 'left-0'
+              }`}
+            >
+              <div className="flex items-center justify-between mb-3">
+                <p className="text-xs font-bold text-[var(--text-primary)]">Select Theme</p>
+                <span className="text-xs font-medium text-[var(--text-muted)]">
+                  {currentTheme.name}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {THEME_OPTIONS.map((opt) => {
+                  const selected = opt.id === theme;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-no-tap-sound="true"
+                      onClick={() => {
+                        setTheme(opt.id);
+                        setOpen(false);
+                      }}
+                      className={`flex items-center gap-2 px-2.5 py-2 min-h-[38px] rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-[var(--accent-soft)] text-[var(--text-primary)] font-semibold'
+                          : 'hover:bg-[var(--surface-inset)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      <span
+                        className="w-3.5 h-3.5 rounded-full shrink-0 flex items-center justify-center"
+                        style={{
+                          background: `linear-gradient(135deg, ${opt.swatchEnd} 0%, ${opt.swatch} 100%)`,
+                        }}
+                      >
+                        {selected && <Check className="w-2.5 h-2.5 text-white" />}
+                      </span>
+                      <span className="truncate">{opt.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
