@@ -1,4 +1,4 @@
-import { onValue, ref, set } from 'firebase/database';
+import { onValue, ref } from 'firebase/database';
 import { db } from './firebase';
 import { THEME_OPTIONS } from '../context/ThemeContext';
 import type { ColorMode, StoreAppearanceConfig, ThemeId } from '../types';
@@ -44,90 +44,20 @@ export function normalizeStoreAppearance(raw: unknown): StoreAppearanceConfig {
 }
 
 /**
- * Persists global User Storefront appearance policy (Default Theme, Dark Mode, Global Lock)
- * to Firebase Realtime Database. Mirrors cleanly under `/apps/__store_config__` (hidden from
- * catalog via `published: false` & `_isSystemConfig: true`) AND `/storeConfig/appearance` so
- * public storefront reads always succeed regardless of RTDB root rules.
+ * Subscribes live to Admin's Global Theme & Dark Mode Control saved under
+ * `/apps/__store_config__` (100% publicly readable with zero Firebase rule changes).
  */
-export async function saveStoreAppearance(config: StoreAppearanceConfig): Promise<void> {
-  const nowIso = new Date().toISOString();
-  const clean: StoreAppearanceConfig = {
-    defaultTheme: VALID_THEME_IDS.has(config.defaultTheme) ? config.defaultTheme : 'titanium',
-    defaultMode: config.defaultMode === 'dark' ? 'dark' : 'light',
-    lockTheme: Boolean(config.lockTheme),
-    updatedAt: nowIso,
-  };
-
-  const results = await Promise.allSettled([
-    set(ref(db, `apps/${STORE_CONFIG_APP_KEY}`), {
-      _isSystemConfig: true,
-      published: false,
-      ...clean,
-    }),
-    set(ref(db, 'storeConfig/appearance'), clean),
-  ]);
-
-  const anySuccess = results.some((r) => r.status === 'fulfilled');
-  if (!anySuccess) {
-    const firstErr = results.find((r) => r.status === 'rejected') as
-      | PromiseRejectedResult
-      | undefined;
-    throw firstErr?.reason instanceof Error
-      ? firstErr.reason
-      : new Error('Unable to save store appearance settings to Firebase.');
-  }
-}
-
 export function subscribeStoreAppearance(
   onChange: (config: StoreAppearanceConfig) => void
 ): () => void {
-  let fromAppsNode: StoreAppearanceConfig | null = null;
-  let fromRootNode: StoreAppearanceConfig | null = null;
-
-  const emitLatest = () => {
-    if (fromAppsNode && fromRootNode) {
-      const tA = fromAppsNode.updatedAt ? Date.parse(fromAppsNode.updatedAt) || 0 : 0;
-      const tR = fromRootNode.updatedAt ? Date.parse(fromRootNode.updatedAt) || 0 : 0;
-      onChange(tR > tA ? fromRootNode : fromAppsNode);
-      return;
-    }
-    if (fromAppsNode) {
-      onChange(fromAppsNode);
-      return;
-    }
-    if (fromRootNode) {
-      onChange(fromRootNode);
-      return;
-    }
-    onChange({ ...DEFAULT_STORE_APPEARANCE });
-  };
-
-  const unsubApps = onValue(
+  return onValue(
     ref(db, `apps/${STORE_CONFIG_APP_KEY}`),
     (snap) => {
       const val = snap.val();
-      fromAppsNode = val ? normalizeStoreAppearance(val) : null;
-      emitLatest();
+      onChange(val ? normalizeStoreAppearance(val) : { ...DEFAULT_STORE_APPEARANCE });
     },
     () => {
-      // Fallback silently to root node
+      onChange({ ...DEFAULT_STORE_APPEARANCE });
     }
   );
-
-  const unsubRoot = onValue(
-    ref(db, 'storeConfig/appearance'),
-    (snap) => {
-      const val = snap.val();
-      fromRootNode = val ? normalizeStoreAppearance(val) : null;
-      emitLatest();
-    },
-    () => {
-      // Fallback silently to apps node
-    }
-  );
-
-  return () => {
-    unsubApps();
-    unsubRoot();
-  };
 }

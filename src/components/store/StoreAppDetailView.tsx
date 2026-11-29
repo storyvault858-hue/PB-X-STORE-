@@ -445,6 +445,8 @@ export function StoreAppDetailView({
           {/* Primary 3D Download CTA */}
           <a
             href={app.apkUrl || '#'}
+            download
+            rel="noopener noreferrer"
             onClick={(e) => {
               if (!app.apkUrl) {
                 e.preventDefault();

@@ -26,7 +26,8 @@ if (fs.existsSync(pbIconPath)) {
   html = html.replace(/href="\/?pb-icon\.svg"/g, `href="${dataUri}"`);
 }
 
-// 2. Inline all local built stylesheets (<link rel="stylesheet" ... href="/assets/...">)
+// 2. Inline all local built stylesheets inside <head>
+const inlineStyles = [];
 html = html.replace(
   /<link\b[^>]*\brel=["']stylesheet["'][^>]*\bhref=["']([^"']+)["'][^>]*\/?>/gi,
   (fullMatch, href) => {
@@ -38,11 +39,11 @@ html = html.replace(
       return fullMatch;
     }
     const css = fs.readFileSync(cssPath, 'utf8').replace(/<\/style/gi, '<\\/style');
-    return `<style>${css}</style>`;
+    inlineStyles.push(`<style>${css}</style>`);
+    return '';
   }
 );
 
-// Also catch <link href="..." rel="stylesheet"> attribute ordering
 html = html.replace(
   /<link\b[^>]*\bhref=["']([^"']+)["'][^>]*\brel=["']stylesheet["'][^>]*\/?>/gi,
   (fullMatch, href) => {
@@ -54,17 +55,19 @@ html = html.replace(
       return fullMatch;
     }
     const css = fs.readFileSync(cssPath, 'utf8').replace(/<\/style/gi, '<\\/style');
-    return `<style>${css}</style>`;
+    inlineStyles.push(`<style>${css}</style>`);
+    return '';
   }
 );
 
-// 3. Remove modulepreload links for local chunks (since JS is inlined directly)
+// 3. Remove modulepreload links for local chunks
 html = html.replace(
   /<link\b[^>]*\brel=["']modulepreload["'][^>]*\bhref=["'](?!https?:\/\/)[^"']+["'][^>]*\/?>\s*/gi,
   ''
 );
 
-// 4. Inline all local built JS bundles (<script type="module" ... src="/assets/..."></script>)
+// 4. Extract all local built JS bundles so we inject them AFTER <div id="root"></div> before </body>
+const inlineScripts = [];
 html = html.replace(
   /<script\b([^>]*)\bsrc=["']([^"']+)["']([^>]*)><\/script>/gi,
   (fullMatch, beforeSrc, src, afterSrc) => {
@@ -77,18 +80,28 @@ html = html.replace(
     }
     const js = fs.readFileSync(jsPath, 'utf8').replace(/<\/script/gi, '<\\/script');
     const isModule = /type=["']module["']/i.test(beforeSrc + afterSrc);
-    return isModule
-      ? `<script type="module">${js}</script>`
-      : `<script>${js}</script>`;
+    inlineScripts.push(
+      isModule ? `<script type="module">${js}</script>` : `<script>${js}</script>`
+    );
+    return '';
   }
 );
 
-// 5. Write self-contained single-file InfinityFree bundle into /infinityfree/
+// Inject styles cleanly right before </head>
+if (inlineStyles.length > 0) {
+  html = html.replace('</head>', () => `${inlineStyles.join('\n')}\n  </head>`);
+}
+
+// Inject module script cleanly right before </body> (strictly AFTER <div id="root"></div>)
+if (inlineScripts.length > 0) {
+  html = html.replace('</body>', () => `    ${inlineScripts.join('\n')}\n  </body>`);
+}
+
+// 5. Write clean InfinityFree hosting files into /infinityfree/
 fs.mkdirSync(outDir, { recursive: true });
 const outIndexPath = path.join(outDir, 'index.html');
 fs.writeFileSync(outIndexPath, html, 'utf8');
 
-// Write helpful .htaccess for InfinityFree Apache hosting (clean cache & UTF-8)
 const htaccess = `AddDefaultCharset UTF-8
 DirectoryIndex index.html
 

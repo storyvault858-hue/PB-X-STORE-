@@ -1,0 +1,69 @@
+name: Build PB X Store InfinityFree Website
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-website:
+    name: Build & Publish InfinityFree Website Files
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build Self-Contained InfinityFree Website
+        run: npm run build
+
+      - name: Package Clean InfinityFree Hosting Files
+        run: |
+          if [ ! -f "infinityfree/index.html" ]; then
+            echo "infinityfree/index.html not found!"
+            exit 1
+          fi
+          (cd infinityfree && zip -r ../PB-X-Store-InfinityFree.zip index.html .htaccess)
+          ls -lh infinityfree/index.html infinityfree/.htaccess PB-X-Store-InfinityFree.zip
+
+      - name: Upload InfinityFree Website Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: PB-X-Store-InfinityFree-v1.0.${{ github.run_number }}
+          path: |
+            infinityfree/index.html
+            infinityfree/.htaccess
+            PB-X-Store-InfinityFree.zip
+          retention-days: 90
+
+      - name: Publish InfinityFree Files to GitHub Releases
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: web-v1.0.${{ github.run_number }}
+          name: PB X Store Website v1.0.${{ github.run_number }}
+          body: |
+            Clean InfinityFree hosting files for **PB X Store** (connected live to your Admin Theme & Dark Mode Control).
+
+            ### Direct Upload to InfinityFree (`htdocs/`)
+            1. Download **`index.html`** (and optional **`.htaccess`**) directly below — OR download **`PB-X-Store-InfinityFree.zip`**.
+            2. Upload **`index.html`** straight into your InfinityFree `htdocs/` folder.
+            3. Done! Zero extra folders or assets required.
+          files: |
+            infinityfree/index.html
+            infinityfree/.htaccess
+            PB-X-Store-InfinityFree.zip
+          draft: false
+          prerelease: false
